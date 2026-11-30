@@ -3,332 +3,673 @@ import type { Project } from "@/types";
 /**
  * Case-study content.
  *
- * Every technical statement below is verifiable against the linked repository:
- * dependency manifests, source files and CI configuration. Where an outcome has
- * not been measured, `results` is left empty on purpose — the case study renders
- * an explicit "not yet measured" note rather than an invented number.
+ * Every technical statement below is verifiable against the linked repository.
+ * Where an outcome has not been measured, `results` is left empty on purpose —
+ * the case study renders an explicit "not yet measured" note rather than an
+ * invented number.
+ *
+ * Writing rule for this file: a visitor who is not an engineer should still
+ * understand the summary and overview of each project.
  */
 export const projects: Project[] = [
   {
-    slug: "cogniflow",
-    title: "CogniFlow",
+    slug: "scale-cart",
+    title: "Scale Cart",
     summary:
-      "A retrieval-augmented chatbot that answers from a private, continuously ingested corpus instead of the model's training data — with every answer traceable to its source.",
-    category: "Retrieval-Augmented Generation",
+      "A working online store built to learn system design hands-on. It runs on three servers behind a load balancer, serves busy pages from a Redis cache, and never sells the same last item twice.",
+    category: "System Design · Full-Stack",
     capabilities: [
-      "Document ingestion",
-      "Vector retrieval",
-      "Grounded generation",
-      "Source attribution",
+      "Load balancing",
+      "Redis caching",
+      "ACID transactions",
+      "Bloom filter",
+      "Cursor pagination",
+      "Rate limiting",
     ],
-    primaryStack: ["Next.js 16", "TypeScript", "OpenAI", "Astra DB", "Puppeteer"],
+    primaryStack: ["Node.js", "Express", "MongoDB", "Redis", "Nginx", "React"],
     stack: [
-      { group: "AI", items: ["OpenAI API", "text-embedding-3-small", "RAG pipeline"] },
-      { group: "Data", items: ["DataStax Astra DB", "Vector search (cosine)", "1536-dim embeddings"] },
-      { group: "Ingestion", items: ["Puppeteer", "Headless scraping", "Overlapping chunker"] },
-      { group: "Application", items: ["Next.js 16", "React 19", "TypeScript", "Tailwind CSS v4"] },
+      { group: "Frontend", items: ["React 19", "React Router", "Vite", "TypeScript"] },
+      { group: "API", items: ["Node.js", "Express 5", "Zod validation", "Helmet"] },
+      {
+        group: "Data",
+        items: ["MongoDB", "Mongoose", "Multi-document transactions", "Atlas Search"],
+      },
+      {
+        group: "Shared state",
+        items: ["Redis cache", "Redis rate-limit counters", "Redis pub/sub"],
+      },
+      {
+        group: "Infrastructure",
+        items: ["Nginx", "systemd", "Let's Encrypt", "Ubuntu server"],
+      },
+      { group: "AI support", items: ["OpenAI API", "Model Context Protocol (MCP)"] },
     ],
-    status: "in-development",
+    status: "live",
     year: "2026",
     featured: true,
     overview:
-      "CogniFlow is a vector RAG chatbot. An ingestion job crawls a defined set of sources, normalises the text, splits it into overlapping chunks, embeds each chunk and writes it to a vector collection alongside its source URL. At query time the application retrieves the nearest chunks and answers from them, so responses stay bounded by the corpus rather than by whatever the base model happens to remember.",
+      "Scale Cart is an online store for clothing, shoes, watches and sunglasses. The shop itself is simple on purpose. The interesting part is underneath: I used it to turn each system design concept I studied into real, running code, then tested it under load. Every concept on this page solves a problem a real store would hit as its traffic grows.",
     problem: {
       heading: "Problem",
       body: [
-        "A general-purpose language model has two failure modes that make it unusable as a knowledge interface: it does not know anything specific to your organisation, and when it does not know something it produces a fluent, confident answer anyway.",
-        "Fine-tuning does not solve this well. It is expensive to repeat, it bakes knowledge into weights that cannot be updated cheaply when a document changes, and it still gives you no way to point at where an answer came from.",
+        "Most store tutorials work for one user on one laptop. They break in predictable ways when real traffic arrives: the database receives the same query thousands of times, two buyers grab the last item at once, a double click creates two orders, and one crashed server takes the whole site down.",
+        "I wanted to meet each of those problems in a real codebase, not only read about them.",
       ],
     },
     businessContext: {
-      heading: "Business context",
+      heading: "Why it matters",
       body: [
-        "This is the shape of almost every practical LLM deployment inside a company: a body of knowledge exists — documentation, policies, product data, support history — and people need answers from it in natural language, without a human having to read the source each time.",
-        "The constraint that decides whether such a system is adopted is not answer quality in isolation. It is whether a reader can verify an answer. An unverifiable answer transfers risk to the reader, and readers reject it.",
+        "For a store, these failures cost real money. Overselling means refunds and unhappy customers. Duplicate orders mean double charges. A slow product page means people leave before they buy.",
+        "Each fix in this project maps to one of those risks, so every design choice can be explained in business terms, not only technical ones.",
       ],
     },
     solution: {
       heading: "Solution",
       body: [
-        "Separate the system into two pipelines that can evolve independently: an offline ingestion pipeline that owns the corpus, and an online query pipeline that owns the conversation.",
-        "The ingestion pipeline renders each source with a headless browser rather than fetching raw HTML, so client-rendered content is captured. Extracted text is whitespace-normalised, split into 512-character chunks with 100 characters of overlap so a fact spanning a boundary survives in at least one chunk, then embedded in batches with text-embedding-3-small.",
-        "Each chunk is stored as a vector alongside its text and originating URL. Retrieval therefore returns not just the supporting text but its provenance, which is what makes an answer checkable.",
+        "Three copies of the API run side by side behind Nginx. Nginx sends each request to the least busy copy, so one crash or one deploy never takes the store offline.",
+        "Product pages and search results are cached in Redis. When a popular cache entry expires, only one request rebuilds it. The others wait for that answer instead of all hitting the database at once.",
+        "Placing an order is one database transaction: check stock, take stock, save the order. Either all of it happens or none of it does. Each order also carries an idempotency key, so a double click or a retry returns the same order instead of creating a second one.",
+        "The sign-up form checks whether an email is taken using a Bloom filter in memory first, so most checks never reach the database.",
+        "A support chatbot answers questions about orders and products. It reads data only through tools on an MCP server, and it can only ever see the logged-in customer's own orders.",
       ],
     },
-    architecture: {
-      caption:
-        "Two pipelines, one store. Ingestion runs offline and owns corpus freshness; the query path stays thin and predictable.",
-      layers: [
+    concepts: {
+      heading: "System design concepts",
+      intro:
+        "Every concept below is running in the live store. Each one says what it is in plain words and how Scale Cart uses it.",
+      groups: [
         {
-          label: "Sources",
-          nodes: [
-            { title: "Source documents", detail: "Web pages, docs, articles" },
-          ],
-        },
-        {
-          label: "Ingestion",
-          nodes: [
-            { title: "Headless render", detail: "Puppeteer · networkidle" },
-            { title: "Chunker", detail: "512 chars · 100 overlap" },
-            { title: "Embedding", detail: "text-embedding-3-small" },
-          ],
-        },
-        {
-          label: "Store",
-          nodes: [
+          group: "Scaling and availability",
+          concepts: [
             {
-              title: "Astra DB vector collection",
-              detail: "1536-dim · cosine · text + source URL",
-              accent: true,
+              name: "Horizontal scaling",
+              detail:
+                "Run more copies of the server instead of buying a bigger one. Scale Cart runs three API processes, on ports 4001, 4002 and 4003.",
+            },
+            {
+              name: "Load balancing (least connections)",
+              detail:
+                "Nginx sends each request to the copy with the fewest open requests. This works better than taking turns, because a login costs far more than a cached page.",
+            },
+            {
+              name: "Reverse proxy",
+              detail:
+                "Nginx is the only public entry point. It serves the React app, forwards API calls, compresses responses and keeps the internal servers hidden.",
+            },
+            {
+              name: "Health checks and failover",
+              detail:
+                "If a process fails twice in 10 seconds, Nginx skips it for 10 seconds and retries the request on another one.",
+            },
+            {
+              name: "Zero-downtime rolling deploy",
+              detail:
+                "The deploy script restarts one process at a time and waits for its health check to pass before moving on, so visitors never see an error.",
+            },
+            {
+              name: "Graceful shutdown",
+              detail:
+                "When a server is stopped, it finishes the requests it already has, then closes its database connections. It gives up after 10 seconds.",
             },
           ],
         },
         {
-          label: "Query",
-          nodes: [
-            { title: "Chat route", detail: "Next.js route handler" },
-            { title: "Retriever", detail: "Top-k nearest chunks" },
+          group: "Caching and performance",
+          concepts: [
+            {
+              name: "Cache-aside with Redis",
+              detail:
+                "Look in Redis first. On a miss, read from MongoDB, store the result with an expiry time (TTL), then return it.",
+            },
+            {
+              name: "Cache stampede protection",
+              detail:
+                "When a busy cache entry expires, the first request rebuilds it and the others wait for that same result. In a load test this turned 291 identical database queries into 1.",
+            },
+            {
+              name: "Versioned cache keys",
+              detail:
+                "Every product cache key includes a catalog version number. Changing a product bumps the version with one Redis command, and old entries are simply never read again.",
+            },
+            {
+              name: "Fail open",
+              detail:
+                "If Redis is down or slower than 400 ms, the store reads from MongoDB instead. The cache can make the site faster, but it can never take the site down.",
+            },
+            {
+              name: "Connection pooling",
+              detail:
+                "Each server keeps up to 10 database connections open and reuses them, instead of opening a new connection for every request.",
+            },
+            {
+              name: "Browser caching",
+              detail:
+                "Built JavaScript and CSS files have a content hash in their name, so browsers keep them for a year. The main HTML page is always re-checked, so a new deploy shows up at once.",
+            },
           ],
         },
         {
-          label: "Generation",
-          nodes: [
+          group: "Database design",
+          concepts: [
             {
-              title: "Grounded answer",
-              detail: "Retrieved context + question",
-              accent: true,
+              name: "Compound indexes",
+              detail:
+                "Every product sort (best selling, newest, price) has a matching index, so the database reads results in order instead of sorting the whole collection.",
             },
-            { title: "Citations", detail: "Source URLs returned with answer" },
+            {
+              name: "Cursor (keyset) pagination",
+              detail:
+                "Each page starts right after the last item of the previous page. Page 1 and page 100 cost the same, unlike OFFSET, which reads and throws away every earlier row.",
+            },
+            {
+              name: "Covered queries",
+              detail:
+                "The \"is this email taken?\" check is answered from the email index alone. The database never loads the full user record.",
+            },
+            {
+              name: "No N+1 queries",
+              detail:
+                "An order with ten products loads all ten in one query and updates all their stock in one bulk write, instead of one query per product.",
+            },
           ],
         },
-      ],
-    },
-    aiWorkflow: {
-      heading: "AI workflow",
-      body: [
-        "Ingest — a source is rendered, flattened to text, chunked with overlap, embedded in a single batched call per document, and upserted with its provenance.",
-        "Retrieve — the incoming question is embedded with the same model, and the vector collection returns the nearest chunks by cosine similarity. Using one embedding model on both sides is not a detail: mixing models silently destroys retrieval quality because the vectors no longer share a space.",
-        "Generate — retrieved chunks become the context for the answer. The model is instructed to answer from context, and the source URLs travel back with the response so the reader can check it.",
-      ],
-    },
-    implementation: {
-      heading: "Technical implementation",
-      body: [
-        "The chunker is hand-written rather than pulled from a library. It advances by chunk size minus overlap and guards the step so a pathological overlap value cannot produce an infinite loop — a real failure mode in naive implementations.",
-        "Embeddings are requested per document rather than per chunk, which collapses dozens of round trips into one and is the difference between an ingestion run measured in minutes and one measured in hours.",
-        "The browser is launched and closed inside a try/finally around each page, so a page that hangs or throws cannot leak a Chromium process across a long crawl.",
-        "Credentials for the vector store and the model provider are read from the environment only. Nothing is embedded in the client bundle, and the collection is created idempotently with an explicit dimension and metric rather than relying on defaults.",
-      ],
-    },
-    challenges: [
-      {
-        title: "Chunk boundaries destroy facts",
-        body: "A fixed-size split will eventually cut a sentence, a definition or a number in half, and neither resulting chunk answers the question. Overlapping the windows means any span shorter than the overlap survives whole in at least one chunk. The cost is a larger index; the benefit is that retrieval stops missing facts that are demonstrably in the corpus.",
-      },
-      {
-        title: "Client-rendered sources return empty text",
-        body: "Fetching HTML directly returns an application shell for a large share of modern pages. Rendering with a headless browser and reading the evaluated document body is slower per page, but it is the difference between ingesting a page and ingesting nothing at all.",
-      },
-      {
-        title: "Ingestion is the expensive half",
-        body: "Embedding cost and wall-clock time are dominated by ingestion, not by queries. Batching per document, skipping empty chunks and making collection creation idempotent keeps re-runs cheap, which in turn makes it realistic to re-ingest when sources change.",
-      },
-    ],
-    decisions: [
-      {
-        decision: "Retrieval augmentation rather than fine-tuning",
-        rationale:
-          "The corpus changes; model weights should not have to. RAG makes an update a re-ingestion rather than a training run, and it is the only one of the two approaches that can cite a source.",
-      },
-      {
-        decision: "A managed vector database over a self-hosted index",
-        rationale:
-          "The interesting problems here are chunking, retrieval quality and grounding. Operating a vector index adds no differentiated value at this scale.",
-      },
-      {
-        decision: "Store the source URL beside every vector",
-        rationale:
-          "Provenance has to be captured at write time. Reconstructing it at read time is guesswork, and guessed citations are worse than none.",
-      },
-      {
-        decision: "One embedding model on both sides of the pipeline",
-        rationale:
-          "Query and document vectors must occupy the same space. This is enforced by construction rather than left as a convention someone can break later.",
-      },
-    ],
-    results: [],
-    demoUrl: null,
-    githubUrl: "https://github.com/hussainahmad17/CogniFlow",
-    images: [],
-  },
-
-  {
-    slug: "edunexus",
-    title: "EduNexus",
-    summary:
-      "A multi-role institute management platform covering attendance, finance, academics and operations — built as a tested, queue-backed system with realtime delivery and CI, not a CRUD app.",
-    category: "Production Platform Engineering",
-    capabilities: [
-      "Multi-role access control",
-      "Background job processing",
-      "Realtime + push delivery",
-      "Automated test suite",
-    ],
-    primaryStack: ["Node.js", "Express", "MongoDB", "Redis", "Socket.IO", "Jest"],
-    stack: [
-      { group: "Backend", items: ["Node.js", "Express", "REST API", "40+ domain controllers"] },
-      { group: "Data", items: ["MongoDB", "Mongoose", "Redis"] },
-      { group: "Async", items: ["Bull queues", "Scheduled jobs", "Socket.IO", "Firebase Cloud Messaging"] },
-      { group: "Security", items: ["JWT", "Helmet", "express-rate-limit", "express-mongo-sanitize", "Joi validation"] },
-      { group: "Output", items: ["PDFKit", "CSV export", "Cloudinary", "Nodemailer / Resend"] },
-      { group: "Quality", items: ["Jest", "Supertest", "mongodb-memory-server", "GitHub Actions CI"] },
-    ],
-    status: "in-development",
-    year: "2026",
-    featured: true,
-    overview:
-      "EduNexus is an institute management platform spanning attendance, fees and finance, exams and results, timetables, transport, hostel, library, inventory, HR and payroll, complaints and messaging. It is included here not for its feature count but for its engineering shape: a modular Express service with more than forty domain controllers, background queues, realtime and push delivery, sixteen integration test suites running against an in-memory database, and continuous integration that builds the frontend and runs the backend suite on every push.",
-    problem: {
-      heading: "Problem",
-      body: [
-        "Institutions run on a patchwork of spreadsheets, paper registers and messaging groups. The data exists but is not connected, so every question that crosses two domains — has this student's fee cleared before results are released? — becomes manual work.",
-        "The engineering problem is harder than the domain problem. A system like this has many roles with genuinely different views of the same records, work that must not happen inside a request (statement generation, bulk exports, monthly billing), and information that has to reach people who are not currently looking at the application.",
-      ],
-    },
-    businessContext: {
-      heading: "Business context",
-      body: [
-        "Administrative software is judged on trust rather than features. If a fee ledger disagrees with a receipt, or an attendance record silently changes, adoption stops immediately and does not restart.",
-        "That pushes the engineering priorities somewhere specific: validated inputs at the boundary, authorisation that is enforced centrally rather than per handler, and a test suite that can prove the money-and-records paths still behave after a change.",
-      ],
-    },
-    solution: {
-      heading: "Solution",
-      body: [
-        "The API is decomposed by domain — attendance, fees, exams, results, timetables, transport, hostel, library, inventory, HR, complaints, messaging — with each domain owning its controller, routes and models. Cross-cutting concerns live in middleware rather than being repeated per route.",
-        "Requests are validated with Joi before reaching a controller, sanitised against operator injection, rate limited, and passed through JWT authentication and role middleware. A handler can assume its input is well-formed and its caller is authorised.",
-        "Anything slow or scheduled is moved off the request path onto Bull queues backed by Redis: exports, document generation, notification fan-out, and a monthly fee scheduler that bills on its own clock rather than on a user's click.",
-        "Delivery is two-tier. Socket.IO pushes to connected clients; Firebase Cloud Messaging reaches people who are not. Email uses a single shared mail service so every module sends through one configured transport instead of each inventing its own.",
+        {
+          group: "Correctness and consistency",
+          concepts: [
+            {
+              name: "ACID transactions",
+              detail:
+                "Stock, sales count and the order are saved together in one transaction. If any step fails, everything is undone, so stock never disappears without an order.",
+            },
+            {
+              name: "Preventing overselling",
+              detail:
+                "Stock is only taken if enough is still left at that moment. When two buyers race for the last item, one succeeds and the other sees a clear \"sold out\" message.",
+            },
+            {
+              name: "Idempotency keys",
+              detail:
+                "Each checkout sends a unique key, protected by a unique index. A double click or a network retry returns the first order instead of creating a second one.",
+            },
+            {
+              name: "Server-side pricing",
+              detail:
+                "Prices in the browser's cart are only a hint. Totals and shipping are always calculated on the server from the prices in the database.",
+            },
+          ],
+        },
+        {
+          group: "Probabilistic data structures",
+          concepts: [
+            {
+              name: "Bloom filter",
+              detail:
+                "A small bit array that answers \"definitely not taken\" or \"maybe taken\". For one million emails at a 1% error rate it needs about 1.2 MB. A \"no\" skips the database; a \"maybe\" is confirmed with one indexed lookup.",
+            },
+            {
+              name: "Pub/sub sync between servers",
+              detail:
+                "When someone signs up on one server, it announces the new email on a Redis channel, so the other two servers add it to their filters too.",
+            },
+          ],
+        },
+        {
+          group: "Security and protection",
+          concepts: [
+            {
+              name: "Shared rate limiting",
+              detail:
+                "Limits such as 10 failed logins per 15 minutes are counted in Redis, so all three servers share one count. With separate counters per server, the real limit would silently become 30.",
+            },
+            {
+              name: "Password hashing with scrypt",
+              detail:
+                "Passwords are stored as salted, deliberately slow hashes, and compared in constant time so response timing reveals nothing.",
+            },
+            {
+              name: "Access and refresh tokens",
+              detail:
+                "Access tokens last 15 minutes. Refresh tokens are replaced on every use and can be cancelled on all devices at once.",
+            },
+            {
+              name: "Request limits and timeouts",
+              detail:
+                "Request bodies are capped in both Node and Nginx, and clients that stay silent are disconnected after 30 seconds.",
+            },
+          ],
+        },
+        {
+          group: "Search",
+          concepts: [
+            {
+              name: "Full-text search",
+              detail:
+                "Search runs on an Atlas Search (Lucene) index. It understands word forms (\"jackets\" finds \"jacket\"), synonyms (\"trainers\" finds \"sneakers\"), typos, and suggests results while you type.",
+            },
+            {
+              name: "Relevance ranking",
+              detail:
+                "Matches in the product name rank above matches in other details, and exact words rank above typo matches. Ties are broken by best sellers.",
+            },
+          ],
+        },
       ],
     },
     architecture: {
       caption:
-        "Validation and authorisation at the boundary, thin domain controllers, and every slow or scheduled task moved onto queues.",
+        "One public entry point, three identical API processes, and shared state in Redis and MongoDB. Any single API process can fail without taking the store down.",
       layers: [
         {
-          label: "Clients",
+          label: "Client",
           nodes: [
-            { title: "Web application", detail: "Role-scoped dashboards" },
-            { title: "Mobile / push targets", detail: "FCM device tokens" },
+            { title: "React storefront", detail: "Vite build · served by Nginx" },
+            { title: "Browser cache", detail: "Hashed assets · 1 year" },
           ],
         },
         {
           label: "Edge",
           nodes: [
-            { title: "Helmet + CORS", detail: "Transport hardening" },
-            { title: "Rate limiting", detail: "express-rate-limit" },
-            { title: "Sanitisation", detail: "express-mongo-sanitize" },
+            { title: "Nginx", detail: "Reverse proxy · HTTPS · gzip" },
+            { title: "Load balancer", detail: "Least connections · failover", accent: true },
           ],
         },
         {
-          label: "Access",
+          label: "API",
           nodes: [
-            { title: "JWT authentication", detail: "Signed, expiring tokens" },
-            { title: "Role middleware", detail: "Central RBAC", accent: true },
-            { title: "Joi validation", detail: "Schema per endpoint" },
+            { title: "API :4001", detail: "Express · Bloom filter" },
+            { title: "API :4002", detail: "Express · Bloom filter" },
+            { title: "API :4003", detail: "Express · Bloom filter" },
           ],
         },
         {
-          label: "Domain",
+          label: "Shared state",
           nodes: [
-            { title: "Academics", detail: "Attendance · exams · results · timetables" },
-            { title: "Finance", detail: "Fees · salary · ledger" },
-            { title: "Operations", detail: "Transport · hostel · library · inventory" },
+            { title: "Redis cache", detail: "Cache-aside · versioned keys", accent: true },
+            { title: "Rate-limit counters", detail: "Shared by all servers" },
+            { title: "Pub/sub", detail: "Sign-up sync" },
           ],
         },
         {
-          label: "Async",
+          label: "Data",
           nodes: [
-            { title: "Bull queues", detail: "Redis-backed workers", accent: true },
-            { title: "Scheduled jobs", detail: "Monthly fee scheduler" },
-            { title: "Exports", detail: "PDFKit · CSV · archiver" },
+            { title: "MongoDB", detail: "Transactions · compound indexes" },
+            { title: "Atlas Search", detail: "Lucene full-text index" },
           ],
         },
         {
-          label: "Delivery",
+          label: "Support AI",
           nodes: [
-            { title: "Socket.IO", detail: "Connected clients" },
-            { title: "FCM push", detail: "Disconnected clients" },
-            { title: "Mail service", detail: "Single shared transport" },
+            { title: "MCP server", detail: "Order and product tools" },
+            { title: "OpenAI model", detail: "Answers using tool calls" },
           ],
         },
-        {
-          label: "Persistence",
-          nodes: [
-            { title: "MongoDB", detail: "Domain records" },
-            { title: "Redis", detail: "Queues + ephemeral state" },
-            { title: "Cloudinary", detail: "Documents and media" },
-          ],
-        },
+      ],
+    },
+    aiWorkflow: {
+      heading: "Support chatbot",
+      body: [
+        "Customers can ask the chatbot things like \"where is my order?\" or \"show me black boots under $200\". The model never touches the database. It can only ask to call one of four tools on a separate MCP (Model Context Protocol) server: list my orders, get one order, search products, and get one product.",
+        "The customer's identity comes from their verified login, never from the chat text. The server fills in the user ID itself, and the model cannot see or change it. So \"show me another customer's orders\" cannot work, however it is phrased.",
+        "Each answer has hard limits: at most 5 rounds of tool calls and a 25-second deadline. A confused model cannot loop forever or run up cost.",
       ],
     },
     implementation: {
       heading: "Technical implementation",
       body: [
-        "Sixteen integration suites exercise auth, attendance, fees, exams, results, salary, staff attendance, timetables, transport, homework, complaints, notification attachments, CSV export and report-card export. They run against mongodb-memory-server, so the suite needs no external database and behaves identically on a laptop and in CI.",
-        "GitHub Actions runs two jobs on every push and pull request: a frontend production build and the backend test suite with --runInBand. A change that breaks either is visible before it is merged rather than after it is deployed.",
-        "A pre-start integrity check runs before both dev and start, so the process refuses to boot in a misconfigured state instead of failing later in a way that is harder to diagnose.",
-        "Data migrations and seeds are explicit, versioned scripts — demo seeding, username backfill, transport and timetable model migrations — rather than ad-hoc database edits.",
+        "The backend is split by feature: auth, products, search, orders and chat. Each feature has its own routes, service and model, so a change stays in one place.",
+        "Startup runs in a fixed order: connect to MongoDB and Redis, create indexes, load the Bloom filters, and only then accept traffic. Starting with an empty filter would wrongly report taken emails as free.",
+        "Each API process runs as a systemd service. If it crashes, systemd restarts it within 2 seconds, and each process is capped at 400 MB of memory so one leak cannot take down the machine.",
+        "Unit tests cover the Bloom filter, the cache, password hashing and the chatbot. Integration scripts run the full sign-up and order flows against a real database.",
       ],
     },
     challenges: [
       {
-        title: "Many roles, one set of records",
-        body: "Administrators, teachers, students and parents see overlapping but non-identical views of the same data. Encoding that per handler guarantees drift and eventually a leak. Authorisation is therefore expressed once in middleware and applied uniformly, so adding a domain does not mean re-deriving the access rules.",
+        title: "The last item in stock",
+        body: "Two buyers can check stock at the same moment and both see one left. A guarded update inside a transaction means only one of them wins. The other's whole order is undone, and they see a clear message instead of a broken checkout.",
       },
       {
-        title: "Work that must not happen in a request",
-        body: "Report cards, ledger exports and monthly billing are slow and must survive a closed browser tab. Moving them onto Redis-backed queues keeps request latency bounded and makes retries a property of the queue rather than something each caller reimplements.",
+        title: "A cache that caused a traffic spike",
+        body: "Caching made pages fast until a popular entry expired. Then hundreds of requests missed at the same moment and all ran the same database query. Letting one request load the data while the others wait for it fixed this: one query, and everyone shares the answer.",
       },
       {
-        title: "Testing a system with this much surface area",
-        body: "Unit tests over forty controllers would prove little about whether the system works. Integration tests against a real Mongo API surface, backed by an in-memory server, test the paths that actually matter — request in, authorisation applied, database mutated, response out — without requiring shared infrastructure.",
+        title: "Three servers, one set of rules",
+        body: "Moving from one server to three quietly broke anything kept in memory. Rate limits became three times looser, and Bloom filters missed sign-ups made on other servers. Both now coordinate through Redis.",
       },
     ],
     decisions: [
       {
-        decision: "Integration tests over unit tests",
+        decision: "Least connections instead of round-robin",
         rationale:
-          "The risk in this system lives at the seams: authorisation, validation and persistence interacting. Testing there catches the failures that matter; mocking them away hides exactly the bugs worth finding.",
+          "Requests differ a lot in cost. A login spends about 100 ms hashing a password, while a cached page takes a few milliseconds. Sending work to the least busy server keeps response times even.",
       },
       {
-        decision: "Queues rather than longer request timeouts",
+        decision: "Cursor pagination instead of OFFSET",
         rationale:
-          "Slow work in a request couples a user's connection to a job's duration. A queue decouples them and gives retries, backoff and observability for free.",
+          "OFFSET gets slower on every page, because the database reads and discards all earlier rows. Cursor pagination costs the same on page 1 and page 100.",
       },
       {
-        decision: "A single shared mail service",
+        decision: "Bump a version instead of deleting cache keys",
         rationale:
-          "Every module needs to send email. Left to themselves they would each configure a transport, and provider changes would then require touching every module.",
+          "Finding and deleting thousands of keys is slow and easy to get wrong. One increment makes them all stale at once, and the old entries expire on their own.",
       },
       {
-        decision: "Fail fast on misconfiguration",
+        decision: "Redis is a speed-up, not a requirement",
         rationale:
-          "A pre-start integrity check turns a class of silent runtime failures into a loud startup failure, which is far cheaper to diagnose.",
+          "If Redis fails, the store gets slower but stays up. A cache that can take the site down adds risk instead of removing it.",
       },
     ],
-    results: [],
-    demoUrl: null,
-    githubUrl: "https://github.com/hussainahmad17/EduNexus",
+    results: [
+      { label: "Duplicate DB queries on cache expiry (load test)", value: "291 → 1" },
+      { label: "API processes behind the load balancer", value: "3" },
+      { label: "Bloom filter size for 1M emails (calculated)", value: "~1.2 MB" },
+    ],
+    demoUrl: "https://scalecart.duckdns.org",
+    githubUrl: "https://github.com/hussainahmad17/System-Design/tree/main/projects/imtiaz_mart",
     images: [],
-    note: "This project was built in a team context. The description above covers the system and its architecture; it is not a claim of sole authorship. A precise breakdown of individual contribution is available on request.",
+    note: "Scale Cart is a learning project for system design. The store is live and fully working, but it is a demo shop, not a real business, so no real orders are shipped.",
+  },
+
+  {
+    slug: "dsa",
+    title: "Data Structures & Algorithms",
+    summary:
+      "38 problems solved in Python and grouped by topic. Many are solved twice: first the simple brute-force way, then the optimal way, with the time and space cost noted beside each.",
+    category: "Data Structures & Algorithms",
+    capabilities: [
+      "Two pointers",
+      "Binary search",
+      "Hashing",
+      "Stacks",
+      "Recursion & backtracking",
+      "Heaps",
+    ],
+    primaryStack: ["Python", "Big-O analysis", "LeetCode", "GeeksforGeeks"],
+    stack: [
+      { group: "Language", items: ["Python"] },
+      { group: "Practice sources", items: ["LeetCode", "GeeksforGeeks"] },
+      {
+        group: "Method",
+        items: ["Brute force first", "Then optimal", "Time and space complexity notes"],
+      },
+    ],
+    status: "in-development",
+    year: "2026",
+    featured: true,
+    overview:
+      "This repository is my record of learning data structures and algorithms. Each folder holds one problem. I usually write the simple solution first, then improve it, and note how fast each version is and how much memory it uses. Seeing both versions side by side shows exactly why the faster one is faster.",
+    problem: {
+      heading: "Problem",
+      body: [
+        "Knowing the name of a data structure is not the same as knowing when to use it. Interview questions and real code both need you to spot the pattern: this needs a hash map, this needs two pointers, this needs backtracking.",
+        "The only way to build that instinct is to solve many problems and compare the approaches.",
+      ],
+    },
+    businessContext: {
+      heading: "Why it matters",
+      body: [
+        "The same patterns show up in production code. A hash map turns a slow nested loop into a single pass. Binary search finds one row in a million in about 20 steps instead of a million.",
+        "My system design work builds directly on these basics. The Bloom filter and cursor pagination in Scale Cart are the same ideas, applied at a larger scale.",
+      ],
+    },
+    solution: {
+      heading: "Approach",
+      body: [
+        "Start with brute force. It is easy to get right, and it gives a correct answer to test the faster version against.",
+        "Find the waste. The slow version usually repeats work, such as checking every pair or searching the whole list again.",
+        "Remove the waste with the right tool: a hash map to remember what was already seen, two pointers to replace a nested loop, or binary search on sorted data.",
+        "Write down the cost. Each version gets a comment with its time complexity (how the run time grows with input size) and space complexity (how much extra memory it needs).",
+      ],
+    },
+    concepts: {
+      heading: "DSA concepts",
+      intro:
+        "Each concept below has a plain explanation and the problems in the repository that use it.",
+      groups: [
+        {
+          group: "Arrays and two pointers",
+          concepts: [
+            {
+              name: "Two pointers",
+              detail:
+                "Two indexes move through the array together, replacing a nested loop with one pass. Used in 3Sum (LeetCode 15), Move Zeroes (283), reversing an array, and merging two sorted arrays without duplicates.",
+            },
+            {
+              name: "In-place rotation",
+              detail:
+                "Rotate an array by k places using three reversals, with no extra array. k is reduced with k % n first, so very large values of k still work.",
+            },
+            {
+              name: "Single-pass tracking",
+              detail:
+                "Keep a running best while scanning once: largest and second-largest element, max consecutive ones (485), and best time to buy and sell stock (121).",
+            },
+            {
+              name: "Kadane's algorithm",
+              detail:
+                "Maximum subarray sum (LeetCode 53) in O(n) time and O(1) space: keep a running total and reset it to zero whenever it goes negative.",
+            },
+          ],
+        },
+        {
+          group: "Binary search",
+          concepts: [
+            {
+              name: "Classic binary search",
+              detail:
+                "Halve the search range at every step, so the cost is O(log n) instead of O(n). Used for search insert position (LeetCode 35).",
+            },
+            {
+              name: "Lower and upper bounds",
+              detail:
+                "Find the first and last position of a value, and the floor and ceiling of a target, in a sorted array.",
+            },
+            {
+              name: "Rotated sorted arrays",
+              detail:
+                "Search a rotated sorted array (LeetCode 33) and find its smallest element, by checking which half is still in order.",
+            },
+          ],
+        },
+        {
+          group: "Hashing",
+          concepts: [
+            {
+              name: "Hash map lookups",
+              detail:
+                "Two Sum (LeetCode 1) in one pass: for each number, check whether its partner was already seen. O(n²) becomes O(n).",
+            },
+            {
+              name: "Frequency counting",
+              detail: "Count how often each value appears in a dictionary to find the one number that appears only once.",
+            },
+            {
+              name: "From hash map to math",
+              detail:
+                "Missing number (LeetCode 268) solved three ways: a nested scan, then a hash map, then the formula n(n+1)/2 minus the sum, which needs no extra memory.",
+            },
+          ],
+        },
+        {
+          group: "Matrices",
+          concepts: [
+            {
+              name: "Rotate image",
+              detail:
+                "Rotate a matrix 90 degrees in place (LeetCode 48): flip it along its diagonal, then reverse each row. No second matrix is needed.",
+            },
+            {
+              name: "Set matrix zeroes",
+              detail:
+                "Record which rows and columns contain a zero in a first pass, then clear them in a second pass (LeetCode 73).",
+            },
+          ],
+        },
+        {
+          group: "Stacks",
+          concepts: [
+            {
+              name: "Min stack",
+              detail:
+                "Each entry stores its value and the smallest value so far, so reading the minimum is O(1).",
+            },
+            {
+              name: "Asteroid collision",
+              detail:
+                "A stack holds the asteroids moving right. Each one moving left collides with the top of the stack until one of them is destroyed.",
+            },
+            {
+              name: "Postfix and prefix evaluation",
+              detail:
+                "Evaluate expressions such as \"2 3 4 * +\" by pushing numbers onto a stack and applying each operator to the top two.",
+            },
+            {
+              name: "Next greater element",
+              detail: "For each number, find the first larger number to its right.",
+            },
+          ],
+        },
+        {
+          group: "Linked lists and heaps",
+          concepts: [
+            {
+              name: "Singly linked list",
+              detail:
+                "Nodes connected by \"next\" pointers, with insertion at any position, including at the head.",
+            },
+            {
+              name: "Heapify down",
+              detail:
+                "Restore the max-heap rule by swapping a node with its larger child until it settles. This O(log n) step powers heap sort and priority queues.",
+            },
+          ],
+        },
+        {
+          group: "Recursion and backtracking",
+          concepts: [
+            {
+              name: "Subsequences",
+              detail:
+                "Generate every subset with a \"take it or skip it\" choice at each position, giving 2ⁿ results.",
+            },
+            {
+              name: "Pruning",
+              detail:
+                "Subsequences with a target sum stop exploring as soon as the running sum passes the target, which skips whole branches of work.",
+            },
+            {
+              name: "Valid brackets and binary strings",
+              detail:
+                "Build only valid strings: add a closing bracket only when it keeps the string balanced, and place a 1 only when the previous digit was 0.",
+            },
+            {
+              name: "Rat in a maze",
+              detail:
+                "Explore every open path to the exit. Mark each cell as visited on the way in, and unmark it on the way back so other paths can use it.",
+            },
+            {
+              name: "N-Queens",
+              detail:
+                "Place one queen per column. Three lookup arrays, one for rows and one for each diagonal, make each safety check O(1) instead of scanning the board.",
+            },
+          ],
+        },
+      ],
+    },
+    architecture: {
+      caption:
+        "How the repository is organised: from array basics, through searching and lookup, to data structures and recursion.",
+      layers: [
+        {
+          label: "Foundations",
+          nodes: [
+            { title: "Arrays", detail: "Two pointers · rotation · Kadane" },
+            { title: "Matrices", detail: "Rotate · set zeroes" },
+          ],
+        },
+        {
+          label: "Searching",
+          nodes: [
+            { title: "Binary search", detail: "Bounds · floor · ceil", accent: true },
+            { title: "Rotated arrays", detail: "Search · minimum" },
+          ],
+        },
+        {
+          label: "Lookup",
+          nodes: [
+            { title: "Hash maps", detail: "Two Sum · frequency count" },
+            { title: "Math shortcuts", detail: "Missing number" },
+          ],
+        },
+        {
+          label: "Structures",
+          nodes: [
+            { title: "Stack", detail: "Min stack · postfix · collisions" },
+            { title: "Linked list", detail: "Insert at position" },
+            { title: "Heap", detail: "Heapify down" },
+          ],
+        },
+        {
+          label: "Recursion",
+          nodes: [
+            { title: "Subsequences", detail: "Take or skip" },
+            { title: "Backtracking", detail: "N-Queens · rat in a maze", accent: true },
+          ],
+        },
+      ],
+    },
+    implementation: {
+      heading: "How it is organised",
+      body: [
+        "Every problem lives in its own folder with a single Python file, grouped by topic: arrays, matrices, stacks, linked lists, heaps and recursion.",
+        "Where I improved a solution, both versions stay in the file, brute force first, so the change in complexity is easy to see.",
+        "Complexity is written as a comment beside the code, for example \"TC is O(n) and SC is O(1)\": time complexity and space complexity.",
+      ],
+    },
+    challenges: [
+      {
+        title: "Seeing the pattern, not just the problem",
+        body: "Two Sum and 3Sum look alike but need different tools: a hash map for one, sorting plus two pointers for the other. Solving them side by side made the difference clear.",
+      },
+      {
+        title: "Recursion that stays small",
+        body: "Backtracking tries many paths. Stopping early when a path cannot work, and undoing each choice on the way back, keeps the search both small and correct.",
+      },
+      {
+        title: "Off-by-one errors in binary search",
+        body: "Getting the low and high bounds slightly wrong is the most common binary search bug. Working through lower bound, upper bound, floor and ceiling built a template I can rely on.",
+      },
+    ],
+    decisions: [
+      {
+        decision: "Brute force first, every time",
+        rationale:
+          "A slow but correct answer proves the problem is understood, and gives something to check the fast version against.",
+      },
+      {
+        decision: "One problem per folder",
+        rationale: "Easy to find, easy to review, and progress is visible at a glance, topic by topic.",
+      },
+      {
+        decision: "Python for practice",
+        rationale: "Its short syntax keeps the focus on the algorithm rather than on boilerplate.",
+      },
+    ],
+    results: [
+      { label: "Problems solved", value: "38" },
+      { label: "Topic areas", value: "8" },
+      { label: "Language", value: "Python" },
+    ],
+    demoUrl: null,
+    githubUrl: "https://github.com/hussainahmad17/DSA",
+    images: [],
+    note: "This is a learning repository, shown as a record of progress. It grows as I keep practising.",
   },
 
   {
     slug: "generative-ai-lab",
     title: "Generative AI Engineering Lab",
     summary:
-      "A working reference set for the primitives agent systems are actually made of — graph-structured workflows, retrieval strategies, vector stores and schema-constrained model output.",
+      "A hands-on lab of the building blocks behind AI agents: step-by-step workflows, smarter document search, vector databases, and making AI models return clean, structured data.",
     category: "Agent & Retrieval Engineering",
     capabilities: [
       "LangGraph workflows",
@@ -348,7 +689,7 @@ export const projects: Project[] = [
     year: "2026",
     featured: true,
     overview:
-      "This is a lab, not a product, and it is presented as one. It contains runnable implementations of the pieces that agent and retrieval systems are assembled from: LangGraph workflows in four control-flow shapes, LangChain composition patterns, two retriever strategies that address distinct retrieval failures, two vector store backends, and two approaches to constraining model output to a schema.",
+      "This is a lab, not a product. It holds small, runnable examples of the parts that AI agents are built from: workflows that run steps in order, in parallel or by condition; two ways to find better documents for a question; two vector databases compared side by side; and two ways to make a model return data that code can rely on.",
     problem: {
       heading: "Problem",
       body: [
@@ -467,280 +808,6 @@ export const projects: Project[] = [
     githubUrl: "https://github.com/hussainahmad17/Gen-AI",
     images: [],
     note: "Presented as an engineering lab and reference implementation set rather than as a shipped product.",
-  },
-
-  {
-    slug: "support-issue-tracker",
-    title: "Support & Issue Tracking System",
-    summary:
-      "A role-based internal ticketing system — reporters, agents and administrators working the same queue through different permissions — deployed as serverless functions.",
-    category: "Full-Stack Product",
-    capabilities: [
-      "Role-based access control",
-      "Ticket lifecycle",
-      "File attachments",
-      "Serverless deployment",
-    ],
-    primaryStack: ["React", "Express", "MongoDB", "JWT", "Cloudinary", "Vercel"],
-    stack: [
-      { group: "Frontend", items: ["React", "Vite", "Client routing"] },
-      { group: "Backend", items: ["Node.js", "Express", "REST API"] },
-      { group: "Data", items: ["MongoDB", "Mongoose", "Ticket / Comment / User models"] },
-      { group: "Access", items: ["JWT", "Auth middleware", "Role middleware"] },
-      { group: "Media", items: ["Multer", "Cloudinary"] },
-      { group: "Deployment", items: ["Vercel serverless entrypoint"] },
-    ],
-    status: "live",
-    year: "2026",
-    featured: true,
-    overview:
-      "An internal support desk where three roles interact with one queue. Reporters raise and track tickets, agents work and comment on them, administrators manage users and oversee the whole queue. Authentication is JWT-based and authorisation is enforced in middleware, so a role's boundaries are defined in one place rather than re-derived in each route handler.",
-    problem: {
-      heading: "Problem",
-      body: [
-        "Support requests arriving through email and chat have no state, no owner and no history. Nobody can answer who is handling a request, how long it has been open, or what was already tried.",
-        "Adding a database alone does not fix it. The moment three roles share one queue, the real problem becomes authorisation: who may reassign, who may close, who may see another person's ticket.",
-      ],
-    },
-    businessContext: {
-      heading: "Business context",
-      body: [
-        "A support desk is a workflow tool before it is a data store. Its value is in making ownership and state explicit so that work stops being dropped.",
-        "It is also the point where an internal tool most often leaks: a missing authorisation check on one endpoint exposes every ticket in the system.",
-      ],
-    },
-    solution: {
-      heading: "Solution",
-      body: [
-        "Three models — user, ticket and comment — with the comment thread attached to the ticket, so the conversation and the state live together rather than in someone's inbox.",
-        "Authentication middleware verifies a signed token and attaches the caller; role middleware then gates the route. Adding an endpoint means declaring which roles may reach it, not reimplementing the check.",
-        "Attachments are uploaded through Multer and stored on Cloudinary rather than on the application filesystem, which is what makes the service safe to run on ephemeral serverless instances.",
-        "An admin seed script creates the first administrator deterministically, so a fresh deployment has a defined starting state instead of requiring a manual database insert.",
-      ],
-    },
-    architecture: {
-      caption:
-        "One queue, three roles. Authorisation is centralised in middleware and file storage is external so the compute layer stays stateless.",
-      layers: [
-        {
-          label: "Clients",
-          nodes: [
-            { title: "Reporter", detail: "Raise and track" },
-            { title: "Support agent", detail: "Work and comment" },
-            { title: "Administrator", detail: "Users and oversight" },
-          ],
-        },
-        {
-          label: "Application",
-          nodes: [
-            { title: "React frontend", detail: "Role-aware views" },
-            { title: "Serverless entrypoint", detail: "Vercel function" },
-          ],
-        },
-        {
-          label: "Access",
-          nodes: [
-            { title: "JWT auth middleware", detail: "Verify · attach caller" },
-            { title: "Role middleware", detail: "Central RBAC", accent: true },
-          ],
-        },
-        {
-          label: "Domain",
-          nodes: [
-            { title: "Tickets", detail: "Lifecycle and assignment" },
-            { title: "Comments", detail: "Threaded per ticket" },
-            { title: "Users", detail: "Profiles and roles" },
-          ],
-        },
-        {
-          label: "Persistence",
-          nodes: [
-            { title: "MongoDB", detail: "Tickets · comments · users" },
-            { title: "Cloudinary", detail: "Attachments" },
-          ],
-        },
-      ],
-    },
-    implementation: {
-      heading: "Technical implementation",
-      body: [
-        "Routes are grouped by resource — auth, tickets, comments, users — with controllers kept thin and shared concerns in middleware.",
-        "Tokens are generated through a single utility so signing options and expiry are defined once instead of drifting between endpoints.",
-        "The Express application is exported through a dedicated serverless entrypoint so the same codebase runs locally as a server and on Vercel as a function.",
-        "No local disk writes: uploads stream to Cloudinary, which is a requirement rather than an optimisation on a platform where the filesystem does not persist between invocations.",
-      ],
-    },
-    challenges: [
-      {
-        title: "Authorisation that does not drift",
-        body: "Per-route permission checks are the standard way these systems leak, because one handler eventually forgets. Expressing roles as middleware means an endpoint without an explicit policy is visibly missing one.",
-      },
-      {
-        title: "Stateless compute and file uploads",
-        body: "Serverless instances do not keep a filesystem. Uploading straight to external object storage is what allows attachments to work at all in that environment.",
-      },
-      {
-        title: "Running one Express app in two environments",
-        body: "Local development wants a long-lived server; the platform wants a handler. Separating the application from its entrypoint lets both consume the same code without a parallel implementation.",
-      },
-    ],
-    decisions: [
-      {
-        decision: "Roles in middleware, not in handlers",
-        rationale:
-          "It makes authorisation auditable in one file and makes a missing policy conspicuous.",
-      },
-      {
-        decision: "External object storage for attachments",
-        rationale:
-          "It is the only correct choice on ephemeral compute, and it removes file serving from the application entirely.",
-      },
-      {
-        decision: "A deterministic admin seed",
-        rationale:
-          "A new environment should reach a known good state through a script, not through manual database edits nobody records.",
-      },
-    ],
-    results: [],
-    demoUrl: "https://ticketingsystem-dusky.vercel.app",
-    githubUrl: "https://github.com/hussainahmad17/Support-Issue-Tracker",
-    images: [],
-  },
-
-  {
-    slug: "echopersona",
-    title: "EchoPersona",
-    summary:
-      "A voice-driven assistant for queries and task management, with configurable prompt and voice behaviour, persisted conversation history and usage analytics.",
-    category: "LLM Application",
-    capabilities: [
-      "Speech recognition",
-      "Speech synthesis",
-      "Configurable prompts",
-      "Conversation history",
-    ],
-    primaryStack: ["React", "TypeScript", "Supabase", "Web Speech API", "Zod"],
-    stack: [
-      { group: "Application", items: ["React", "Vite", "TypeScript", "React Router"] },
-      { group: "Voice", items: ["Web Speech API", "Speech recognition", "Speech synthesis"] },
-      { group: "Platform", items: ["Supabase auth", "Supabase persistence"] },
-      { group: "State & contracts", items: ["React Query", "React Hook Form", "Zod"] },
-      { group: "Interface", items: ["shadcn/ui", "Radix UI", "Tailwind CSS", "Recharts"] },
-    ],
-    status: "live",
-    year: "2026",
-    featured: false,
-    overview:
-      "A browser-based assistant driven by speech as well as text. Recognition and synthesis are isolated behind dedicated hooks, conversation history is persisted per authenticated user, and an admin surface exposes prompt, model, voice and general settings as configuration rather than as constants buried in the code.",
-    problem: {
-      heading: "Problem",
-      body: [
-        "A text-only assistant is the wrong interface when someone's hands or eyes are occupied, and a voice interface built directly against the browser speech APIs leaks their statefulness through the whole application.",
-        "Assistant behaviour also needs to change without a deployment. If the system prompt and voice settings are constants in source, every adjustment becomes an engineering task.",
-      ],
-    },
-    businessContext: {
-      heading: "Business context",
-      body: [
-        "Assistant behaviour is tuned continuously after launch, mostly by people who are not going to open a pull request. Treating the prompt as configuration is what makes that iteration possible.",
-        "Conversation history serves two purposes: continuity for the user, and a record that makes it possible to see what people actually ask rather than what was assumed.",
-      ],
-    },
-    solution: {
-      heading: "Solution",
-      body: [
-        "Speech recognition and speech synthesis are each confined to their own hook, with shared types and utilities beside them, so the rest of the application consumes a stable interface instead of the browser's event-driven API surface.",
-        "A single assistant context owns conversation state, which keeps chat views presentational and prevents the session from being reconstructed in several places.",
-        "Authentication and persistence run on Supabase: accounts, verification and per-user history without operating a separate backend for what is a well-solved problem.",
-        "Prompt, API, voice and general settings live in an admin surface, and analytics views surface query volume and the most frequent queries.",
-      ],
-    },
-    architecture: {
-      caption:
-        "Browser speech APIs isolated behind hooks, session state owned by one context, identity and history delegated to a managed platform.",
-      layers: [
-        {
-          label: "Input",
-          nodes: [
-            { title: "Speech recognition", detail: "Web Speech API hook" },
-            { title: "Text input", detail: "Chat composer" },
-          ],
-        },
-        {
-          label: "Session",
-          nodes: [
-            { title: "Assistant context", detail: "Conversation state", accent: true },
-            { title: "History context", detail: "Persisted transcripts" },
-          ],
-        },
-        {
-          label: "Configuration",
-          nodes: [
-            { title: "Prompt settings", detail: "Behaviour without redeploy" },
-            { title: "Voice settings", detail: "Synthesis parameters" },
-            { title: "API settings", detail: "Provider configuration" },
-          ],
-        },
-        {
-          label: "Platform",
-          nodes: [
-            { title: "Supabase auth", detail: "Accounts and verification" },
-            { title: "Supabase data", detail: "History per user" },
-          ],
-        },
-        {
-          label: "Output",
-          nodes: [
-            { title: "Speech synthesis", detail: "Spoken response" },
-            { title: "Analytics", detail: "Volume and top queries" },
-          ],
-        },
-      ],
-    },
-    implementation: {
-      heading: "Technical implementation",
-      body: [
-        "Recognition and synthesis are separated because they fail independently: a browser may support one and not the other, and permission handling applies only to input. Combining them would force the application to reason about both at once.",
-        "Forms are validated with Zod schemas through React Hook Form, so settings that reach the assistant are shape-checked before they are stored.",
-        "Server state is handled by React Query rather than by hand-rolled effects, which removes an entire category of stale-data and race bugs from the history and analytics views.",
-        "The component layer is built on Radix primitives, so keyboard interaction and focus management in dialogs, menus and popovers come from accessible primitives rather than from bespoke implementations.",
-      ],
-    },
-    challenges: [
-      {
-        title: "Browser speech APIs are stateful and inconsistent",
-        body: "Recognition sessions start, end and error asynchronously, and support varies by browser. Confining that behind hooks keeps the inconsistency in one place instead of spreading it through every component that speaks or listens.",
-      },
-      {
-        title: "Behaviour that must change without a deploy",
-        body: "Prompts are tuned far more often than code ships. Storing them as configuration turns a release into a settings change.",
-      },
-      {
-        title: "Conversation state in several views at once",
-        body: "Chat, history and analytics all read the same session. A single owning context prevents three subtly different copies of the truth.",
-      },
-    ],
-    decisions: [
-      {
-        decision: "A managed platform for auth and persistence",
-        rationale:
-          "Accounts, verification and per-user storage are solved problems. Building them again would add operational load without adding anything a user notices.",
-      },
-      {
-        decision: "Prompt as configuration, not as code",
-        rationale:
-          "It moves iteration out of the deployment pipeline and to the people actually tuning the assistant.",
-      },
-      {
-        decision: "Accessible primitives for the interface",
-        rationale:
-          "Keyboard and focus behaviour is easy to get wrong by hand and expensive to retrofit.",
-      },
-    ],
-    results: [],
-    demoUrl: "https://echo-persona-assistant.lovable.app/landing",
-    githubUrl: "https://github.com/hussainahmad17/AI-Assistant-for-query-task-managment",
-    images: [],
   },
 ];
 

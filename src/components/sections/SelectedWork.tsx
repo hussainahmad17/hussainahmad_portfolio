@@ -12,7 +12,7 @@ export function SelectedWork() {
       <SectionHeader
         eyebrow="Selected work"
         title="Systems, not demonstrations"
-        description="Four projects, each written up as an engineering case study: the problem, the architecture, the decisions that shaped it, and what proved difficult."
+        description="Three projects, each written up as a case study: the problem, the concepts behind it, the architecture, and what proved difficult."
       />
 
       <div className="mt-16 space-y-20 sm:mt-20 sm:space-y-28">

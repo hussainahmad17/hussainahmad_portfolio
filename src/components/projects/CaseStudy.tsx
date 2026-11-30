@@ -36,8 +36,34 @@ function Prose({ paragraphs }: { paragraphs: string[] }) {
  * Sections are built as data so numbering stays correct when an optional
  * section (such as the AI workflow) is absent for a given project.
  */
+function ConceptCatalogue({ concepts }: { concepts: NonNullable<Project["concepts"]> }) {
+  return (
+    <div>
+      <p className="max-w-[68ch] leading-relaxed text-ink-soft">{concepts.intro}</p>
+      <div className="mt-10 space-y-12">
+        {concepts.groups.map((group) => (
+          <div key={group.group}>
+            <h3 className="font-mono text-[0.6875rem] tracking-[0.16em] text-accent uppercase">
+              {group.group}
+            </h3>
+            <dl className="mt-4 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2">
+              {group.concepts.map((concept) => (
+                <div key={concept.name} className="bg-canvas p-5 sm:p-6">
+                  <dt className="font-medium text-ink">{concept.name}</dt>
+                  <dd className="mt-2 text-sm leading-relaxed text-muted">{concept.detail}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function CaseStudy({ project }: { project: Project }) {
   const aiWorkflow = project.aiWorkflow;
+  const concepts = project.concepts;
 
   const sections: SectionSpec[] = [
     {
@@ -52,14 +78,23 @@ export function CaseStudy({ project }: { project: Project }) {
     },
     {
       id: "context",
-      label: "Business context",
+      label: project.businessContext.heading,
       render: () => <Prose paragraphs={project.businessContext.body} />,
     },
     {
       id: "solution",
-      label: "Solution",
+      label: project.solution.heading,
       render: () => <Prose paragraphs={project.solution.body} />,
     },
+    ...(concepts
+      ? [
+          {
+            id: "concepts",
+            label: concepts.heading,
+            render: () => <ConceptCatalogue concepts={concepts} />,
+          },
+        ]
+      : []),
     {
       id: "architecture",
       label: "Architecture",
@@ -74,7 +109,7 @@ export function CaseStudy({ project }: { project: Project }) {
       ? [
           {
             id: "ai-workflow",
-            label: "AI workflow",
+            label: aiWorkflow.heading,
             render: () => <Prose paragraphs={aiWorkflow.body} />,
           },
         ]

@@ -49,6 +49,18 @@ export type CaseStudySection = {
   body: string[];
 };
 
+/** One named technique, explained in plain words, with where it is used. */
+export type Concept = {
+  name: string;
+  detail: string;
+};
+
+/** Concepts grouped by theme, e.g. "Caching" or "Binary search". */
+export type ConceptGroup = {
+  group: string;
+  concepts: Concept[];
+};
+
 export type ProjectStatus = "live" | "in-development" | "archived";
 
 export type Project = {
@@ -72,6 +84,12 @@ export type Project = {
   problem: CaseStudySection;
   businessContext: CaseStudySection;
   solution: CaseStudySection;
+  /** Optional concept catalogue, rendered as its own case-study section. */
+  concepts?: {
+    heading: string;
+    intro: string;
+    groups: ConceptGroup[];
+  };
   architecture: {
     caption: string;
     layers: ArchitectureLayer[];

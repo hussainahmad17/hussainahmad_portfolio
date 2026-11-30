@@ -69,26 +69,24 @@ Nothing on this site is invented. Every claim traces back to a public repository
 
 # Projects
 
-The five projects below are real, public repositories of yours. Every description was written from the actual source code, dependency manifests and CI configuration in each repo — not guessed.
+The site lists exactly three projects, in this order. Every description was written from the actual source code — not guessed. Each case study has a "concepts" section (see `concepts` in `src/data/projects.ts`) that explains every technique in plain words.
 
-## 1. CogniFlow — Vector RAG Chatbot
+## 1. Scale Cart — System design in a working store
 
-- **Repository:** https://github.com/hussainahmad17/CogniFlow
-- **Verified stack:** Next.js 16, React 19, TypeScript, OpenAI `text-embedding-3-small` (1536-dim), DataStax Astra DB vector collection (cosine similarity), Puppeteer ingestion, Tailwind CSS v4.
-- **Verified pipeline:** headless-browser scrape → 512-character chunks with 100-character overlap → batched embedding → vector upsert with source attribution → retrieval-augmented chat route.
-- **Live URL:** `[REQUIRED]` — deploy it and add the URL, or the case study shows repository links only.
-- **Screenshots:** `[REQUIRED]` — drop images into `public/projects/cogniflow/` (see **Assets**).
-- **Results / metrics:** `[REQUIRED]` — leave blank rather than inventing. Worth measuring: retrieval hit-rate against a fixed question set, p95 answer latency, ingestion throughput, cost per query.
+- **Repository:** https://github.com/hussainahmad17/System-Design (folder `projects/imtiaz_mart`)
+- **Live URL:** https://scalecart.duckdns.org *(verified — responds over HTTPS)*
+- **Verified stack:** React 19 + Vite + React Router; Node.js + Express 5 + Zod; MongoDB/Mongoose with multi-document transactions and Atlas Search; Redis (cache, shared rate limits, pub/sub); Nginx (reverse proxy, least-connections load balancer over 3 processes); systemd template units; rolling-restart deploy script; OpenAI + MCP support chatbot.
+- **Verified concepts:** horizontal scaling, load balancing, failover, rolling deploys, graceful shutdown, cache-aside, single-flight stampede protection, versioned cache keys, fail-open cache, connection pooling, compound indexes, keyset pagination, covered queries, ACID orders, overselling guard, idempotency keys, Bloom filter with pub/sub sync, shared rate limiting, scrypt, rotating refresh tokens, full-text search with synonyms and typo tolerance.
+- **Measured result:** single-flight caching cut a load-test stampede from 291 identical DB queries to 1 (from the comment in `backend/src/lib/cache.js`).
+- **Screenshots:** `[REQUIRED — optional]` — drop images into `public/projects/scale-cart/`.
+- **When you add a new concept** to Scale Cart, add it to the matching group in `concepts`.
 
-## 2. EduNexus — AI-Assisted Institute Management Platform
+## 2. Data Structures & Algorithms
 
-- **Repository:** https://github.com/hussainahmad17/EduNexus
-- **Verified stack:** Node.js, Express, MongoDB/Mongoose, Redis + Bull job queues, Socket.IO realtime, Firebase Admin (FCM push), JWT auth, Joi validation, Helmet, express-rate-limit, express-mongo-sanitize, Cloudinary, PDFKit, Nodemailer/Resend, Jest + Supertest + mongodb-memory-server, GitHub Actions CI (frontend build + backend test suite).
-- **Verified scope:** 40+ domain controllers (attendance, fees, exams, results, timetables, transport, hostel, library, inventory, HR/salary, complaints, messaging, report cards), 16 integration test suites, scheduled jobs including a monthly fee scheduler, CSV and PDF export pipelines.
-- **Your role:** `[REQUIRED]` — **important.** `backend/package.json` lists the author as `26-FYP-217`, which reads like a final-year-project team. The site currently describes the *system* and makes **no claim of sole authorship**. Tell me exactly what you owned (for example: "backend architecture, auth, fees and results modules, CI") and I will state it precisely. Do not publish until this is accurate.
-- **Team size:** `[REQUIRED]`
-- **Live URL:** `[REQUIRED]`
-- **Results / metrics:** `[REQUIRED]`
+- **Repository:** https://github.com/hussainahmad17/DSA
+- **Verified contents:** 38 Python problems across arrays, two pointers, binary search, hashing, matrices, stacks, linked lists, heaps, and recursion/backtracking. Many solved twice (brute force, then optimal) with complexity comments.
+- **Keep it current:** when you solve new problems, update the "Problems solved" number in `results` and add any new technique to `concepts`.
+- **Known gaps in the repo:** `linkedlist/sll/delete/index.py` is empty, and the LeetCode 128 "optimal" version is unfinished. The site does not claim either.
 
 ## 3. Generative AI Engineering Lab (LangChain / LangGraph)
 
@@ -96,25 +94,9 @@ The five projects below are real, public repositories of yours. Every descriptio
 - **Verified contents:** LangGraph sequential, parallel, conditional and LLM workflows (Jupyter); LangChain chains (simple, parallel, conditional); document loaders; embedding models; Chroma and FAISS vector stores; multi-query retriever; contextual-compression retriever; structured output via Pydantic and TypedDict.
 - **Framing:** presented on the site as an engineering lab and reference-implementation set — **not** as a product. That framing is deliberate and accurate.
 
-## 4. Support & Issue Tracking System
-
-- **Repository:** https://github.com/hussainahmad17/Support-Issue-Tracker
-- **Live URL:** https://ticketingsystem-dusky.vercel.app *(verified — repository homepage field)*
-- **Verified stack:** React frontend with an Express/MongoDB backend, JWT auth with role middleware (RBAC), Cloudinary uploads via Multer, ticket/comment/user domain models, admin seeding, deployed to Vercel through an `api/` serverless entrypoint.
-- **Results / metrics:** `[REQUIRED]`
-
-> ⚠️ **Security — action needed.** This repository has `backend/.env` and `frontend/.env` committed to git. Rotate any credentials they contain, delete the files, add `.env` to `.gitignore`, and purge them from history before you send this repo to anyone. See "Before you share your repositories" in `README.md`.
-
-## 5. EchoPersona — Voice AI Assistant
-
-- **Repository:** https://github.com/hussainahmad17/AI-Assistant-for-query-task-managment
-- **Live URL:** https://echo-persona-assistant.lovable.app/landing *(verified — repository homepage field)*
-- **Verified stack:** React + Vite + TypeScript, Supabase (auth and persistence), Web Speech API (recognition and synthesis), configurable prompt/API/voice admin settings, chat history, analytics views, shadcn/ui + Radix, React Query, Zod.
-- `[CONFIRM]` — the repository looks partly scaffolded with Lovable. Confirm how much of it you authored. If it was largely generated, say so and I will reframe it honestly or remove it. A reviewer who spots this will discount the entire portfolio.
-
 ## Projects deliberately not featured
 
-You have 41 public repositories. Learning exercises — sorting algorithms, recursion, DSA, WeatherApp, tic-tac-toe, CRUD and auth demos, websocket demos — are intentionally excluded. A short, strong set outperforms a long, average one. Say the word if you want any added back.
+You have 41 public repositories. CogniFlow, EduNexus, the Support & Issue Tracker, EchoPersona and smaller exercises (WeatherApp, tic-tac-toe, CRUD and auth demos) are intentionally not listed. A short, strong set outperforms a long, average one. Say the word if you want any added back.
 
 ---
 
@@ -126,7 +108,7 @@ Listed skills are restricted to what is demonstrated in your public repositories
 - **Backend:** Node.js, Express, REST APIs, JWT auth, RBAC, Socket.IO, Bull queues, Joi validation, Nodemailer / Resend, PDFKit, Multer
 - **Databases:** MongoDB / Mongoose, Redis, Astra DB (vector), Chroma, FAISS, Prisma, GraphQL
 - **Frontend:** Next.js, React, TypeScript, Tailwind CSS, Vite, shadcn/ui, EJS
-- **Cloud / DevOps:** Vercel, GitHub Actions, Cloudinary, Firebase (FCM), Git
+- **Cloud / DevOps:** Nginx (reverse proxy, load balancing), Linux (systemd), Vercel, GitHub Actions, Cloudinary, Firebase (FCM), Git
 - **Testing:** Jest, Supertest, mongodb-memory-server
 - **Other:** Data Structures & Algorithms (Python)
 
@@ -141,7 +123,7 @@ Listed skills are restricted to what is demonstrated in your public repositories
 - **Dates:** `[REQUIRED]`
 - **Relevant coursework / distinctions:** `[REQUIRED]`
 
-> Renders from `src/data/education.ts`, currently **empty**, so the block is hidden. The EduNexus repository hints at a final-year project, which suggests a CS/SE degree — but I will not publish a degree you have not confirmed.
+> Renders from `src/data/education.ts`, currently **empty**, so the block is hidden. I will not publish a degree you have not confirmed.
 
 ---
 
@@ -180,10 +162,9 @@ To switch it on, add entries to `src/data/testimonials.ts`:
 Create these folders and drop screenshots in; the case studies pick them up from the `images` array on each project in `src/data/projects.ts`:
 
 ```
-public/projects/cogniflow/
-public/projects/edunexus/
-public/projects/support-issue-tracker/
-public/projects/echopersona/
+public/projects/scale-cart/
+public/projects/dsa/
+public/projects/generative-ai-lab/
 ```
 
 Preferred format: 1600×1000 PNG or WebP, real product screenshots. Where none exist, each case study renders its generated architecture diagram instead of a fake screenshot.
@@ -208,12 +189,10 @@ If the Resend variables are absent, the contact form does **not** silently swall
 # What I need from you, in priority order
 
 1. **Email address** — unblocks the entire contact surface.
-2. **Your exact role on EduNexus, and team size** — must be right before publishing.
-3. **How much of EchoPersona you authored** — or I remove it.
-4. **Production domain** — SEO, canonical URLs, Open Graph.
-5. **Resume PDF** — recruiters look for it first.
-6. **Education** (degree, university, dates) — expected by international recruiters.
-7. **Quantum Bytes Solution role and dates** — turns on the Experience section.
-8. **Project screenshots** — the single biggest visual upgrade available.
-9. **Any real metrics** from the projects — only if genuinely measured.
+2. **Production domain** — SEO, canonical URLs, Open Graph.
+3. **Resume PDF** — recruiters look for it first.
+4. **Education** (degree, university, dates) — expected by international recruiters.
+5. **Quantum Bytes Solution role and dates** — turns on the Experience section.
+6. **Project screenshots** — the single biggest visual upgrade available.
+7. **Any real metrics** from the projects — only if genuinely measured.
 10. **Extra skills not visible in your repos** — Docker, PostgreSQL, FastAPI, and so on.

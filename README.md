@@ -81,7 +81,7 @@ The `architecture.layers` array drives both the full diagram on the case study a
 Drop images in `public/projects/<slug>/` and reference them in the project's `images` array:
 
 ```ts
-images: [{ src: "/projects/cogniflow/chat.png", alt: "CogniFlow answering with cited sources" }],
+images: [{ src: "/projects/scale-cart/home.png", alt: "Scale Cart home page" }],
 ```
 
 The first image replaces the generated schematic on cards and case-study headers. Use real screenshots only — the generated schematic is an honest abstraction, and a mocked-up screenshot is not.
@@ -233,7 +233,7 @@ vercel --prod    # production
 
 ### 6. Verify the deployment
 
-- [ ] Every route loads: `/`, `/work`, `/projects/cogniflow`, `/ai-engineering`, `/about`, `/writing`, `/contact`, and a 404 on a nonsense path
+- [ ] Every route loads: `/`, `/work`, `/projects/scale-cart`, `/ai-engineering`, `/about`, `/writing`, `/contact`, and a 404 on a nonsense path
 - [ ] `/{sitemap.xml}` lists your production domain, not `localhost` — check `https://your-domain.com/sitemap.xml`
 - [ ] `https://your-domain.com/robots.txt` allows crawling (previews correctly disallow it)
 - [ ] `https://your-domain.com/opengraph-image` renders the social card

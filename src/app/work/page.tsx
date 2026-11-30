@@ -8,9 +8,14 @@ import { buildMetadata } from "@/lib/metadata";
 export const metadata: Metadata = buildMetadata({
   title: "Work",
   description:
-    "AI and full-stack engineering case studies: retrieval-augmented generation, agent workflows, queue-backed platforms and role-based products — with architecture, decisions and trade-offs.",
+    "Case studies: Scale Cart, a load-balanced online store built to practise system design; a Python data structures and algorithms repository; and a generative AI engineering lab.",
   path: "/work",
-  keywords: ["AI case studies", "RAG project", "AI agent project", "portfolio"],
+  keywords: [
+    "system design project",
+    "data structures and algorithms",
+    "AI agent project",
+    "portfolio",
+  ],
 });
 
 export default function WorkPage() {
